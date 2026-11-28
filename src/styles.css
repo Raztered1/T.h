@@ -119,3 +119,16 @@
 .recovery-code-box strong{color:#f0d69b}
 .recovery-code-box code{display:block;padding:10px;border-radius:6px;background:#151515;color:#f6e4b8;text-align:center;font-size:15px;letter-spacing:1px;overflow-wrap:anywhere}
 .recovery-code-box small{color:#d2c6ac;font-size:11px;line-height:1.45}
+
+/* Ficha compartilhada: leitura segura enquanto a edição online não está autorizada. */
+.cloud-character-view .character-sidebar { display: none; }
+.cloud-character-view .character-main { width: 100%; max-width: none; }
+.cloud-character-view .character-content { pointer-events: none; }
+.cloud-character-view .character-content input,
+.cloud-character-view .character-content textarea,
+.cloud-character-view .character-content select { opacity: .88; }
+.cloud-character-view .character-portrait input { display: none; }
+.cloud-character-view .character-hero,
+.cloud-character-view .character-vitals,
+.cloud-character-view .character-ability-strip { pointer-events: none; }
+.cloud-character-view .character-portrait i { display: none; }

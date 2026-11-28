@@ -1,0 +1,14 @@
+CENTRAL DE MESTRAGEM — ATUALIZAÇÃO 0.7.3
+
+Correção:
+- A área Campanha / Itens agora oferece o botão “Abrir ficha completa” na ficha selecionada.
+- O botão abre a ficha usando o conteúdo salvo em campaign_characters.sheet_data, em vez de carregar a ficha local do navegador.
+- A visualização compartilhada mostra as abas e os dados completos existentes da ficha.
+- A visualização compartilhada é somente leitura nesta atualização. Isso evita que alterações feitas no navegador sejam confundidas com salvamento online, pois a política atual do Supabase permite ao jogador ler a ficha vinculada, mas não atualizar campaign_characters.
+- A ficha local continua funcionando e salvando no dispositivo como antes.
+
+Não requer alteração SQL.
+
+Validação realizada:
+- Sintaxe JSX/JavaScript de src/App.jsx e src/CampaignHub.jsx validada com o compilador TypeScript instalado no ambiente.
+- Build Vite não executado: a instalação das dependências excedeu o tempo limite disponível no ambiente.

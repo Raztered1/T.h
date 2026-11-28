@@ -282,7 +282,7 @@ const blankCharacter = () => ({
 const ABILITY_LABELS = [['for','Força'],['des','Destreza'],['con','Constituição'],['int','Inteligência'],['sab','Sabedoria'],['car','Carisma']]
 const SKILL_LABELS = ['Acrobacia','Arcanismo','Atletismo','Atuação','Enganação','Furtividade','História','Intimidação','Intuição','Investigação','Lidar com Animais','Medicina','Natureza','Percepção','Persuasão','Prestidigitação','Religião','Sobrevivência']
 
-function CharacterSheet() {
+function CharacterSheet({ cloudCharacter = null, onBackToCampaign = null }) {
   const [characters, setCharacters] = useState([])
   const [activeId, setActiveId] = useState(null)
   const [tab, setTab] = useState('overview')
@@ -294,17 +294,24 @@ function CharacterSheet() {
   const [attackDraft, setAttackDraft] = useState({ name: '', bonus: '', damage: '', type: '' })
   const active = characters.find(c => c.id === activeId) || characters[0] || null
   useEffect(() => {
+    setLoaded(false)
+    if (cloudCharacter) {
+      const sheet = cloudCharacter.sheet_data && typeof cloudCharacter.sheet_data === 'object' ? cloudCharacter.sheet_data : {}
+      const base = { ...blankCharacter(), ...sheet, id: cloudCharacter.id, name: sheet.name || cloudCharacter.name || 'Personagem sem nome', abilities: { ...blankCharacter().abilities, ...(sheet.abilities || {}) }, currency: { ...blankCharacter().currency, ...(sheet.currency || {}) } }
+      setCharacters([base]); setActiveId(base.id); setTab('overview'); setSpellId(null); setLoaded(true)
+      return
+    }
     loadScene(CHARACTER_KEY).then(saved => {
       if (Array.isArray(saved) && saved.length) { setCharacters(saved); setActiveId(saved[0].id) }
       else { const first = blankCharacter(); setCharacters([first]); setActiveId(first.id) }
     }).catch(() => { const first = blankCharacter(); setCharacters([first]); setActiveId(first.id) }).finally(() => setLoaded(true))
-  }, [])
+  }, [cloudCharacter?.id])
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || cloudCharacter) return
     setSaveLabel('Salvando…')
     const timer = window.setTimeout(() => saveScene(CHARACTER_KEY, characters).then(() => setSaveLabel('Salvo neste dispositivo')).catch(() => setSaveLabel('Falha ao salvar')), 300)
     return () => window.clearTimeout(timer)
-  }, [characters, loaded])
+  }, [characters, loaded, cloudCharacter])
   const patch = (changes) => setCharacters(list => list.map(c => c.id === active?.id ? { ...c, ...changes } : c))
   const patchAbility = (key, value) => patch({ abilities: { ...active.abilities, [key]: Number(value) } })
   const addCharacter = () => { const c = blankCharacter(); setCharacters(list => [...list, c]); setActiveId(c.id); setTab('overview'); setSpellId(null) }
@@ -319,14 +326,14 @@ function CharacterSheet() {
   const nav = [['overview','Visão geral',Shield],['combat','Combate',Swords],['spells','Magias',BookOpen],['skills','Perícias',Dices],['inventory','Inventário',Backpack],['identity','Personagem',UserRound]]
   if (!active) return <section className="character-workspace"><div className="character-empty">Nenhuma ficha criada. <button className="character-primary" onClick={addCharacter}>Criar personagem</button></div></section>
   const currentSpell = active.spells?.find(s => s.id === spellId)
-  return <section className="character-workspace">
-    <aside className="character-sidebar">
+  return <section className={`character-workspace ${cloudCharacter ? 'cloud-character-view' : ''}`}>
+    {!cloudCharacter && <aside className="character-sidebar">
       <div className="character-side-head"><div><span>FICHAS</span><small>PERSONAGENS</small></div><button className="character-add-mini" onClick={addCharacter} title="Nova ficha"><Plus size={17}/></button></div>
       <div className="character-list">{characters.map(c => <button key={c.id} className={`character-list-item ${c.id === active.id ? 'active' : ''}`} onClick={() => { setActiveId(c.id); setTab('overview'); setSpellId(null) }}><span className="character-avatar-small">{c.portrait ? <img src={c.portrait} alt=""/> : <UserRound size={17}/>}</span><span><strong>{c.name || 'Sem nome'}</strong><small>{[c.species,c.className,c.level ? `Nv. ${c.level}` : ''].filter(Boolean).join(' · ') || 'Ficha em branco'}</small></span></button>)}</div>
       <div className="character-side-foot"><span className="live-dot"/>{saveLabel}</div>
-    </aside>
+    </aside>}
     <main className="character-main">
-      <div className="character-topline"><div><span className="eyebrow">CENTRAL DE MESTRAGEM / PERSONAGENS</span><h1>Ficha de personagem</h1></div><button className="character-secondary" disabled={shareBusy} onClick={async()=>{try{setShareBusy(true);const c=await getCampaignFeatureContext();if(!c.isGM)throw new Error("Somente o mestre pode compartilhar fichas.");await createCampaignCharacter(c.campaign.id,active.name||"Personagem sem nome",active);window.alert("Cópia da ficha enviada à campanha. Agora abra Campanha / Itens para gerar o link de convite.")}catch(e){window.alert(e.message)}finally{setShareBusy(false)}}}>{shareBusy?"Enviando…":"Compartilhar na campanha"}</button> <button className="character-delete" onClick={deleteCharacter}><Trash2 size={14}/> Excluir ficha</button></div>
+      <div className="character-topline"><div><span className="eyebrow">CENTRAL DE MESTRAGEM / {cloudCharacter ? 'CAMPANHA' : 'PERSONAGENS'}</span><h1>Ficha de personagem</h1></div>{cloudCharacter ? <button className="character-secondary" onClick={onBackToCampaign}><ArrowLeft size={14}/> Voltar à campanha</button> : <><button className="character-secondary" disabled={shareBusy} onClick={async()=>{try{setShareBusy(true);const c=await getCampaignFeatureContext();if(!c.isGM)throw new Error("Somente o mestre pode compartilhar fichas.");await createCampaignCharacter(c.campaign.id,active.name||"Personagem sem nome",active);window.alert("Cópia da ficha enviada à campanha. Agora abra Campanha / Itens para gerar o link de convite.")}catch(e){window.alert(e.message)}finally{setShareBusy(false)}}}>{shareBusy?"Enviando…":"Compartilhar na campanha"}</button> <button className="character-delete" onClick={deleteCharacter}><Trash2 size={14}/> Excluir ficha</button></>}</div>
       <div className="character-hero">
         <label className="character-portrait" title="Alterar retrato">{active.portrait ? <img src={active.portrait} alt="Retrato de personagem"/> : <span><UserRound size={35}/><small>Adicionar retrato</small></span>}<input type="file" accept="image/*" onChange={e => uploadPortrait(e.target.files?.[0])}/><i><Upload size={13}/></i></label>
         <div className="character-identity"><input className="character-name" value={active.name} onChange={e=>patch({name:e.target.value})} aria-label="Nome do personagem" placeholder="Nome do personagem"/><div className="character-subline"><input value={active.species} onChange={e=>patch({species:e.target.value})} placeholder="Espécie"/><span>·</span><input value={active.className} onChange={e=>patch({className:e.target.value})} placeholder="Classe"/><span>·</span><label>Nível <input type="number" min="1" max="20" value={active.level} onChange={e=>patch({level:Math.max(1,Math.min(20,Number(e.target.value)))})}/></label></div><div className="character-subline"><input value={active.subclass} onChange={e=>patch({subclass:e.target.value})} placeholder="Subclasse"/><span>·</span><input value={active.background} onChange={e=>patch({background:e.target.value})} placeholder="Antecedente"/></div></div>
@@ -339,6 +346,7 @@ function CharacterSheet() {
       </div>
       <div className="character-ability-strip">{ABILITY_LABELS.map(([key,label])=><label className="ability-card" key={key}><span>{label}</span><input className="ability-score-input" aria-label={`${label}: pontuação`} type="number" min="1" max="30" step="1" value={active.abilities?.[key] ?? 10} onChange={e=>patchAbility(key,e.target.value === '' ? 0 : e.target.value)} title={`Editar ${label}`}/><small>{fmt(modifier(active.abilities?.[key]))}</small></label>)}<div className="ability-card proficiency"><span>Bônus de prof.</span><strong>{fmt(Number(active.proficiency || 2))}</strong><small>Salvamentos / perícias</small></div></div>
       <nav className="character-tabs">{nav.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} onClick={()=>{setTab(id);setSpellId(null)}}><Icon size={16}/>{label}</button>)}</nav>
+      {cloudCharacter && <div className="hub-message">Visualização da ficha compartilhada. Edição online será habilitada conforme as permissões da campanha.</div>}
       <div className="character-content">
         {tab==='overview' && <><div className="character-section-title"><div><h2>Resumo do aventureiro</h2><p>Informações essenciais para consultar durante a sessão.</p></div></div><div className="character-overview-grid"><article className="character-panel"><h3>Dados gerais</h3><div className="character-data-grid"><label>Jogador<input value={active.player} onChange={e=>patch({player:e.target.value})} placeholder="Nome do jogador"/></label><label>Alinhamento<input value={active.alignment} onChange={e=>patch({alignment:e.target.value})} placeholder="Ex.: Neutro e bom"/></label><label>Dados de vida<input value={active.hitDice} onChange={e=>patch({hitDice:e.target.value})} placeholder="Ex.: 5d10"/></label><label>Deslocamento<input value={active.speed} onChange={e=>patch({speed:e.target.value})}/></label></div></article><article className="character-panel"><h3>Testes de resistência</h3><div className="save-check-list">{ABILITY_LABELS.map(([key,label])=><label key={key}><input type="checkbox" checked={(active.saves||[]).includes(key)} onChange={e=>patch({saves:e.target.checked?[...(active.saves||[]),key]:(active.saves||[]).filter(x=>x!==key)})}/><span>{label}</span><b>{fmt(modifier(active.abilities?.[key]) + ((active.saves||[]).includes(key)?Number(active.proficiency||2):0))}</b></label>)}</div></article></div><article className="character-panel character-notes-panel"><h3>Características e anotações</h3><textarea value={active.features} onChange={e=>patch({features:e.target.value})} placeholder="Características raciais, talentos, habilidades de classe e outras informações importantes…"/></article></>}
         {tab==='combat' && <><div className="character-section-title"><div><h2>Combate</h2><p>Armas, ataques, recursos e condições do personagem.</p></div></div><div className="character-overview-grid"><article className="character-panel"><h3>Recursos</h3><div className="character-data-grid"><label>Bônus de proficiência<input type="number" value={active.proficiency} onChange={e=>patch({proficiency:Number(e.target.value)})}/></label><label>Dados de vida<input value={active.hitDice} onChange={e=>patch({hitDice:e.target.value})}/></label><label>Exaustão<input type="number" min="0" max="6" value={active.exhaustion} onChange={e=>patch({exhaustion:Number(e.target.value)})}/></label></div></article><article className="character-panel"><h3>Condições ativas</h3><input className="character-wide-input" value={active.conditions||''} onChange={e=>patch({conditions:e.target.value})} placeholder="Ex.: Caído, Envenenado, Amedrontado…"/></article></div><article className="character-panel"><h3>Ataques e armas</h3><div className="character-add-row"><input value={attackDraft.name} onChange={e=>setAttackDraft(d=>({...d,name:e.target.value}))} placeholder="Arma ou ataque"/><input value={attackDraft.bonus} onChange={e=>setAttackDraft(d=>({...d,bonus:e.target.value}))} placeholder="Bônus (ex. +6)"/><input value={attackDraft.damage} onChange={e=>setAttackDraft(d=>({...d,damage:e.target.value}))} placeholder="Dano (ex. 1d8+3)"/><input value={attackDraft.type} onChange={e=>setAttackDraft(d=>({...d,type:e.target.value}))} placeholder="Tipo de dano"/><button className="character-primary" onClick={addAttack}><Plus size={15}/> Adicionar</button></div><div className="character-item-list">{(active.attacks||[]).map(a=><div className="character-item-row" key={a.id}><input value={a.name} onChange={e=>updateListItem('attacks',a.id,{name:e.target.value})}/><span>{a.bonus}</span><span>{a.damage}</span><span>{a.type}</span><button onClick={()=>removeListItem('attacks',a.id)}><Trash2 size={14}/></button></div>)}</div></article></>}
@@ -421,6 +429,7 @@ export default function App() {
   const [transition, setTransition] = useState('fade')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [toolView, setToolView] = useState('map')
+  const [cloudCharacter, setCloudCharacter] = useState(null)
   const [status, setStatus] = useState('Edições ainda não publicadas')
   const [draftLoaded, setDraftLoaded] = useState(false)
   const stageRef = useRef(null)
@@ -599,7 +608,7 @@ export default function App() {
         </div>
       </header>
 
-      {toolView === 'campaign' ? <CampaignHub /> : toolView === 'map' ? <div className="workspace">
+      {toolView === 'campaign' ? <CampaignHub onOpenCharacter={character => { setCloudCharacter(character); setToolView('characters') }} /> : toolView === 'map' ? <div className="workspace">
         {sidebarOpen && <aside className="sidebar">
           <div className="side-heading"><span>FERRAMENTAS</span><button className="icon-btn" onClick={() => setSidebarOpen(false)} title="Recolher painel"><PanelLeftClose size={16}/></button></div>
           <label className="upload-card">
@@ -704,11 +713,11 @@ export default function App() {
             <button className="btn btn-quiet btn-small" onClick={() => { setScene(initialScene); setSelected(null) }}><RotateCcw size={14}/> Novo mapa</button>
           </footer>
         </main>
-      </div> : toolView === 'shield' ? <ShieldPanel /> : <CharacterSheet />}
+      </div> : toolView === 'shield' ? <ShieldPanel /> : <CharacterSheet cloudCharacter={cloudCharacter} onBackToCampaign={() => { setCloudCharacter(null); setToolView('campaign') }} />}
       <nav className="floating-tools" aria-label="Ferramentas principais">
         <button className={toolView === 'shield' ? 'active' : ''} onClick={() => setToolView('shield')}><Shield size={17}/><span>Escudo do Mestre</span></button>
         <button className={toolView === 'map' ? 'active' : ''} onClick={() => setToolView('map')}><Swords size={17}/><span>Mapa Tático</span></button>
-        <button className={toolView === 'characters' ? 'active' : ''} onClick={() => setToolView('characters')}><UserRound size={17}/><span>Personagens</span></button>
+        <button className={toolView === 'characters' ? 'active' : ''} onClick={() => { setCloudCharacter(null); setToolView('characters') }}><UserRound size={17}/><span>Personagens</span></button>
         <button className={toolView === 'campaign' ? 'active' : ''} onClick={() => setToolView('campaign')}><Backpack size={17}/><span>Campanha / Itens</span></button>
       </nav>
     </div>
